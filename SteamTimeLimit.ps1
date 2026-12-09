@@ -7,7 +7,7 @@ using namespace System.Text
 function Write-Log($Message)
 {
     $Timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    "BackgroundTask | $Timestamp | $Message" | Add-Content -Path $LogPath
+    "$Timestamp | BackgroundTask | $Message" | Add-Content -Path $LogPath
 }
 
 function New-FileWithParent($Directory, $FileName) 
@@ -172,18 +172,17 @@ function Restore-State($StatePath)
     {
         $Now = Get-Date
 
-        $ResetInterval = [TimeSpan]::FromTicks($State.ResetInterval)
+        $ResetInterval = [TimeSpan]::FromTicks([long]$State.ResetInterval)
         if (($null -eq $ResetInterval) -or (0 -eq $ResetInterval.Ticks)) {$ResetInterval = New-TimeSpan -Hours 24}
 
         # Saved LastResetTime is only needed once to determine if ResetInterval time passed during offtime
         if (-not ($null -eq $State.LastResetTime) -and ($Now - $State.LastResetTime) -ge $ResetInterval)
         {$Playtime = [TimeSpan]::Zero}
         else 
-        {$Playtime = [TimeSpan]::FromTicks($State.PlayTime)}
+        {$Playtime = [TimeSpan]::FromTicks([long]$State.PlayTime)}
         if ($null -eq $Playtime) {$Playtime = [TimeSpan]::Zero}
         
-        $PlaytimeLimit = $State.PlaytimeLimit
-        if ($null -eq $PlaytimeLimit) {$PlaytimeLimit = [TimeSpan]::Zero}
+        $PlaytimeLimit = [TimeSpan]::FromTicks([long]$State.PlaytimeLimit)
     }
 
     # Recalculate LastResetTime in case of ResetInterval change
@@ -298,7 +297,12 @@ try
         if (($Cycles % 2) -eq 0) 
         {Save-State -StatePath $StatePath -State $State}
         
-        Write-Log | Receive-Job $PipeServer -Keep
+        # Get logs from PipeServer
+        foreach ($Line in (Receive-Job $PipeServer -ErrorAction SilentlyContinue))
+        { Write-Log "PipeServer | $Line" }
+
+        if ($PipeServer.State -eq 'Failed')
+        { Write-Log "PipeServer failed: $($PipeServer.JobStateInfo.Reason.Message)" }
 
         Start-Sleep 15
     }
@@ -307,6 +311,7 @@ catch
 {
     Write-Log "!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!"
     Write-Log "$($_.Exception.Message)"
+    Write-Log "!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!-!"
     throw
 }
 finally

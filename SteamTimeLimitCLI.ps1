@@ -17,7 +17,7 @@ param(
 function Write-Log($Message)
 {
     $Timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    "CLI | $Timestamp | $Message" | Add-Content -Path $LogPath
+    "$Timestamp | CLI | $Message" | Add-Content -Path $LogPath
 }
 
 function New-FileWithParent($Directory, $FileName) 
